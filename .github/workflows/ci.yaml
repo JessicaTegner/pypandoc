@@ -72,7 +72,7 @@ jobs:
     needs: [test]
     strategy:
       matrix:
-        os: [macos-15, windows-2022, ubuntu-22.04, ubuntu-22.04-arm]
+        os: [macos-15, macos-15-intel, windows-2022, ubuntu-22.04, ubuntu-22.04-arm]
     runs-on: ${{ matrix.os }}
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
     steps:
@@ -98,7 +98,10 @@ jobs:
             cp pyproject.toml {package}/root_pyproject.toml
           CIBW_BUILD: cp39-*
           CIBW_ARCHS_LINUX: "auto64 aarch64"
-          CIBW_ARCHS_MACOS: "x86_64 arm64"
+          # native only: BEFORE_ALL downloads pandoc once per runner, for the host arch
+          CIBW_ARCHS_MACOS: "native"
+          CIBW_TEST_COMMAND_MACOS: >
+            lipo -archs "$(python -c 'import os,pypandoc; print(os.path.join(os.path.dirname(pypandoc.__file__), "files", "pandoc"))')" | grep -qx "$(uname -m)"
           CIBW_REPAIR_WHEEL_COMMAND_MACOS: ""
           CIBW_ARCHS_WINDOWS: "AMD64"
       - name: Upload artifacts
