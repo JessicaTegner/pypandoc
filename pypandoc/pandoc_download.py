@@ -123,9 +123,9 @@ def _get_pandoc_urls(version="latest"):
     data = json.loads(response.read())
     # regex for the binaries
     uname = platform.uname()[4]
-    processor_architecture = (
-        "arm" if uname.startswith("arm") or uname.startswith("aarch") else "amd"
-    )
+    is_arm = uname.startswith("arm") or uname.startswith("aarch")
+    processor_architecture = "arm" if is_arm else "amd"
+    mac_arch = "arm64" if is_arm else "x86_64"
     regex = re.compile(
         rf"/jgm/pandoc/releases/download/.*"
         rf"(?:{processor_architecture}|x86|mac).*\.(?:msi|deb|pkg)"
@@ -140,6 +140,8 @@ def _get_pandoc_urls(version="latest"):
         download_url = asset["browser_download_url"]
         if regex.match(urllib.parse.urlparse(download_url).path):
             ext = asset["name"][-3:]
+            if ext == "pkg" and mac_arch not in asset["name"]:
+                continue
             if ext in ext2platform:
                 pandoc_urls[ext2platform[ext]] = download_url
     return pandoc_urls, version

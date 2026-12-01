@@ -256,3 +256,49 @@ class TestNoAuthRedirectHandler(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGetPandocUrls(unittest.TestCase):
+    """_get_pandoc_urls must pick the macOS pkg matching the host arch (#447)."""
+
+    ASSETS = [
+        "pandoc-3.14-1-amd64.deb",
+        "pandoc-3.14-1-arm64.deb",
+        "pandoc-3.14-arm64-macOS.pkg",
+        "pandoc-3.14-arm64-macOS.zip",
+        "pandoc-3.14-windows-x86_64.msi",
+        "pandoc-3.14-x86_64-macOS.pkg",
+        "pandoc-3.14-x86_64-macOS.zip",
+    ]
+
+    def _urls(self, machine):
+        import json
+
+        from pypandoc.pandoc_download import _get_pandoc_urls
+
+        base = "https://github.com/jgm/pandoc/releases/download/3.14/"
+        data = {
+            "tag_name": "3.14",
+            "assets": [
+                {"name": n, "browser_download_url": base + n} for n in self.ASSETS
+            ],
+        }
+        response = MagicMock()
+        response.read.return_value = json.dumps(data).encode()
+        uname = MagicMock()
+        uname.__getitem__.side_effect = lambda i: machine
+        with patch(
+            "pypandoc.pandoc_download._urlopen_with_retry", return_value=response
+        ), patch("pypandoc.pandoc_download.platform.uname", return_value=uname):
+            return _get_pandoc_urls("3.14")[0]
+
+    def test_darwin_arm64(self):
+        urls = self._urls("arm64")
+        self.assertTrue(urls["darwin"].endswith("arm64-macOS.pkg"))
+        self.assertTrue(urls["linux"].endswith("arm64.deb"))
+
+    def test_darwin_x86_64(self):
+        urls = self._urls("x86_64")
+        self.assertTrue(urls["darwin"].endswith("x86_64-macOS.pkg"))
+        self.assertTrue(urls["linux"].endswith("amd64.deb"))
+        self.assertTrue(urls["win32"].endswith(".msi"))
